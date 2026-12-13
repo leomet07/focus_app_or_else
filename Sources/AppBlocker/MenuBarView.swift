@@ -27,6 +27,9 @@ struct MenuBarView: View {
 
         Button("Unlock Early…") { coordinator.requestUnlock() }
             .disabled(!snapshot.anyBlocked)
+        if snapshot.anyUnlocked {
+            Button("Relock All Apps") { model.relockAll() }
+        }
 
         if let end = snapshot.focusSessionEnd {
             Button("End Focus Session (until \(TimeFormat.short(end, relativeTo: .now)))…") {

@@ -170,6 +170,14 @@ public struct RuntimeState: Codable, Equatable, Sendable {
         unlockHistory.filter { calendar.isDate($0, inSameDayAs: now) }.count
     }
 
+    /// Ends every unlock grant now. Returns true if any were active.
+    @discardableResult
+    public mutating func revokeAllGrants() -> Bool {
+        let hadGrants = !grants.isEmpty
+        grants.removeAll()
+        return hadGrants
+    }
+
     public mutating func addGrant(appIDs: Set<String>, minutes: Int, now: Date) -> UnlockGrant {
         let grant = UnlockGrant(appIDs: appIDs, grantedAt: now, expiresAt: now.addingTimeInterval(TimeInterval(minutes * 60)))
         grants.append(grant)

@@ -125,6 +125,20 @@ private func date(_ day: Int, _ hour: Int, _ minute: Int = 0, month: Int = 12, y
         #expect(p.isBlocked(bundleID: "com.apple.MobileSMS", at: date(14, 10, 5)))
     }
 
+    @Test func relockEndsAllGrants() {
+        var state = RuntimeState()
+        _ = state.addGrant(appIDs: ["com.hnc.Discord"], minutes: 15, now: date(14, 10))
+        _ = state.addGrant(appIDs: ["com.apple.MobileSMS"], minutes: 15, now: date(14, 10))
+        let revoked = state.revokeAllGrants()
+        #expect(revoked)
+        let p = ScheduledBlockPolicy(config: config, state: state, calendar: calendar)
+        #expect(p.isBlocked(bundleID: "com.hnc.Discord", at: date(14, 10, 1)))
+        #expect(p.isBlocked(bundleID: "com.apple.MobileSMS", at: date(14, 10, 1)))
+        #expect(state.unlockHistory.count == 2) // relocking doesn't refund the daily limit
+        let revokedAgain = state.revokeAllGrants()
+        #expect(!revokedAgain)
+    }
+
     @Test func pruneDropsExpiredThings() {
         var state = RuntimeState(focusSession: FocusSession(start: date(14, 10), end: date(14, 11)))
         _ = state.addGrant(appIDs: ["x"], minutes: 15, now: date(14, 10))

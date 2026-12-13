@@ -283,7 +283,7 @@ or an extraneous root.
 9. **Extensibility** (later): JSON template packs, then a remote/LLM subject.
 
 ### Added beyond the original plan
-- **Emergency skip** on the unlock window: faint and disabled-looking for 60 s; 10 clicks within 4 s skip
+- **Emergency skip** on the unlock window: faint and disabled-looking for 60 s; 20 clicks within 8 s skip
   immediately (e.g. urgent message during a call); one click after 60 s. Each use is recorded in `State.json`.
 - Math is rendered as Unicode text (no SwiftMath dependency); matrices use a monospaced font.
 

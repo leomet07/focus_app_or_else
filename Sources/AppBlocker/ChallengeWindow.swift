@@ -74,7 +74,7 @@ final class ChallengeSession {
     @ObservationIgnored private let onSuccess: () -> Void
 
     // MARK: Emergency skip
-    // Looks disabled for the first 60 s. Ten quick clicks skip right away (e.g. an urgent message mid-call);
+    // Looks disabled for the first 60 s. Twenty quick clicks skip right away (e.g. an urgent message mid-call);
     // after 60 s a single click works.
     @ObservationIgnored private var skip = EmergencySkip(openedAt: .now)
 
@@ -232,7 +232,7 @@ struct ChallengeView: View {
         }
     }
 
-    /// Deliberately easy to overlook: tiny, faint, plain text. It's always clickable (so ten quick
+    /// Deliberately easy to overlook: tiny, faint, plain text. It's always clickable (so twenty quick
     /// clicks can register) but looks disabled until 60 s have passed.
     @ViewBuilder
     private func emergencySkip(now: Date) -> some View {
@@ -243,7 +243,7 @@ struct ChallengeView: View {
                 .font(.caption2)
                 .foregroundStyle(unlocked ? .secondary : .quaternary)
                 .focusable(false)
-                .accessibilityHint(unlocked ? "Unlocks without solving" : "Click ten times quickly to unlock without solving")
+                .accessibilityHint(unlocked ? "Unlocks without solving" : "Click twenty times quickly to unlock without solving")
         }
     }
 

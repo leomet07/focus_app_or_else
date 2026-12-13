@@ -18,6 +18,9 @@ struct StatusSnapshot: Equatable {
     var focusSessionEnd: Date?
 
     var anyBlocked: Bool { rows.contains { $0.status.isBlocked } }
+    var anyUnlocked: Bool {
+        rows.contains { if case .unlocked = $0.status { true } else { false } }
+    }
     var blockedIDs: Set<String> { Set(rows.filter { $0.status.isBlocked }.map(\.bundleID)) }
 }
 
@@ -138,6 +141,13 @@ final class AppModel {
         state.emergencySkips.append(now)
         log.notice("Emergency skip used")
         save(state, to: stateStore)
+    }
+
+    /// Ends all early unlocks, so anything still within a block gets quit on the next sweep.
+    func relockAll() {
+        guard state.revokeAllGrants() else { return }
+        log.notice("Relocked all apps")
+        stateChanged()
     }
 
     func record(_ attempt: SolveAttempt) {
