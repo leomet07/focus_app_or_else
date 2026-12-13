@@ -274,13 +274,18 @@ or an extraneous root.
 
 1. ✅ **Skeleton** (½ day): menu bar app, Settings scene, JSON persistence, launch at login.
 2. ✅ **Enforcement** (½ day): hardcoded block of the 3 apps; launch/activate observers, sweep, gate panel.
-3. **Schedules + focus sessions** (1 day): PolicyEngine, schedule editor, tests for midnight/DST.
-4. **Problem API + grader** (½ day): protocols, registry, seeded RNG, AnswerSpec grading + tests.
-5. **Precalc pack** (1 day): about 8 generators to start, property tests, SwiftMath rendering.
-6. **Unlock flow** (½ day): challenge sheet, grants, expiry warnings, cooldowns, N-in-a-row.
+3. ✅ **Schedules + focus sessions** (1 day): PolicyEngine, schedule editor, tests for midnight/DST.
+4. ✅ **Problem API + grader** (½ day): protocols, registry, seeded RNG, AnswerSpec grading + tests.
+5. ✅ **Precalc pack** (1 day): about 8 generators to start, property tests, SwiftMath rendering.
+6. ✅ **Unlock flow** (½ day): challenge sheet, grants, expiry warnings, cooldowns, N-in-a-row.
 7. **Hardening** (½ day): settings need a solve to weaken, quit needs a solve, KeepAlive agent, clock-skew check.
 8. **Stats + calibration** (½ day): solve-time logging, per-generator medians, auto-exclude outliers.
 9. **Extensibility** (later): JSON template packs, then a remote/LLM subject.
+
+### Added beyond the original plan
+- **Emergency skip** on the unlock window: faint and disabled-looking for 60 s; 5 clicks within 2 s skip
+  immediately (e.g. urgent message during a call); one click after 60 s. Each use is recorded in `State.json`.
+- Math is rendered as Unicode text (no SwiftMath dependency); matrices use a monospaced font.
 
 ## 12. Open questions
 - What should the default schedule be? (Placeholder: Mon–Fri 09:00–17:00.)
@@ -295,6 +300,7 @@ or an extraneous root.
 swift test                       # core unit tests
 scripts/build-app.sh             # -> build/AppBlocker.app
 scripts/build-app.sh --install   # copy to ~/Applications and launch
+scripts/run.sh                   # run in the terminal without installing (Ctrl-C quits)
 open Package.swift               # work in Xcode
 ```
-Config lives at `~/Library/Application Support/AppBlocker/Config.json`.
+Data lives in `~/Library/Application Support/AppBlocker/`: `Config.json` (settings), `State.json` (focus session, unlocks, emergency skips), `Stats.json` (solve times).

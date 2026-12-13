@@ -6,18 +6,19 @@ import SwiftUI
 @Observable @MainActor
 final class GateState {
     struct Entry: Identifiable {
-        let id: String // app name
+        let id: String // bundle ID
+        let name: String
         var icon: NSImage?
         var reason: String
     }
 
     var entries: [Entry] = []
 
-    func add(appName: String, icon: NSImage?, reason: String) {
-        if let i = entries.firstIndex(where: { $0.id == appName }) {
+    func add(bundleID: String, appName: String, icon: NSImage?, reason: String) {
+        if let i = entries.firstIndex(where: { $0.id == bundleID }) {
             entries[i].reason = reason
         } else {
-            entries.append(Entry(id: appName, icon: icon, reason: reason))
+            entries.append(Entry(id: bundleID, name: appName, icon: icon, reason: reason))
         }
     }
 }
@@ -27,11 +28,13 @@ final class GateState {
 @MainActor
 final class GateWindowController {
     private let state = GateState()
+    /// Called with the bundle IDs shown in the panel when "Solve to unlock…" is clicked.
+    var onSolve: ((Set<String>) -> Void)?
     private lazy var panel: NSPanel = makePanel()
     private var host: NSView?
 
-    func show(appName: String, icon: NSImage?, reason: String) {
-        state.add(appName: appName, icon: icon, reason: reason)
+    func show(bundleID: String, appName: String, icon: NSImage?, reason: String) {
+        state.add(bundleID: bundleID, appName: appName, icon: icon, reason: reason)
         let wasVisible = panel.isVisible
         fitToContent()
         if !wasVisible {
@@ -77,7 +80,14 @@ final class GateWindowController {
             panel.standardWindowButton(button)?.isHidden = true
         }
 
-        let host = NSHostingView(rootView: GateView(state: state) { [weak self] in self?.dismiss() })
+        let host = NSHostingView(rootView: GateView(
+            state: state,
+            onSolve: { [weak self] in
+                guard let self else { return }
+                self.onSolve?(Set(self.state.entries.map(\.id)))
+            },
+            onDismiss: { [weak self] in self?.dismiss() }
+        ))
         panel.contentView = host
         self.host = host
         return panel
@@ -86,6 +96,7 @@ final class GateWindowController {
 
 private struct GateView: View {
     let state: GateState
+    let onSolve: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
@@ -101,7 +112,7 @@ private struct GateView: View {
                             Image(nsImage: icon).resizable().frame(width: 28, height: 28)
                         }
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("\(entry.id) is blocked").font(.headline)
+                            Text("\(entry.name) is blocked").font(.headline)
                             Text(entry.reason).font(.subheadline).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
@@ -110,10 +121,7 @@ private struct GateView: View {
             }
 
             HStack {
-                // Placeholder for milestone 6 (solve a problem to unlock).
-                Button("Solve to unlock…") {}
-                    .disabled(true)
-                    .help("Early unlock is coming in a later milestone")
+                Button("Solve to Unlock…", action: onSolve)
                 Spacer()
                 Button("OK", action: onDismiss)
                     .keyboardShortcut(.defaultAction)

@@ -65,8 +65,9 @@ final class Enforcer {
 
     /// Checks every running app. Safe to call any time, e.g. right after the config changes.
     func sweep() {
-        let policy = model.policy
         let now = Date()
+        model.refresh(now: now) // expire grants/sessions, update the menu bar
+        let policy = model.policy(at: now)
         for app in NSWorkspace.shared.runningApplications {
             enforce(app, policy: policy, now: now)
         }
@@ -74,7 +75,8 @@ final class Enforcer {
 
     private func check(pid: pid_t) {
         guard let app = NSRunningApplication(processIdentifier: pid) else { return }
-        enforce(app, policy: model.policy, now: Date())
+        let now = Date()
+        enforce(app, policy: model.policy(at: now), now: now)
     }
 
     private func enforce(_ app: NSRunningApplication, policy: any BlockPolicy, now: Date) {
@@ -89,11 +91,12 @@ final class Enforcer {
         let pid = app.processIdentifier
         let name = app.localizedName ?? bundleID
         terminating.insert(pid)
-        log.info("Blocking \(bundleID, privacy: .public) (pid \(pid))")
+        log.notice("Blocking \(bundleID, privacy: .public) (pid \(pid))")
 
         app.hide() // get it off screen immediately while it quits
         app.terminate()
         gate.show(
+            bundleID: bundleID,
             appName: name,
             icon: app.icon,
             reason: policy.blockDescription(bundleID: bundleID, at: now) ?? "Blocked"
