@@ -133,3 +133,30 @@ public struct ChallengeEngine: Sendable {
         shownAt = now
     }
 }
+
+/// The emergency skip on the challenge window: looks disabled for `lockSeconds`, but `rapidTaps` clicks
+/// within `rapidWindow` seconds skip immediately. After `lockSeconds`, one click is enough.
+public struct EmergencySkip: Sendable {
+    public static let lockSeconds: TimeInterval = 60
+    public static let rapidTaps = 5
+    public static let rapidWindow: TimeInterval = 2
+
+    public let openedAt: Date
+    private var taps: [Date] = []
+
+    public init(openedAt: Date) {
+        self.openedAt = openedAt
+    }
+
+    public func isUnlocked(at now: Date) -> Bool {
+        now.timeIntervalSince(openedAt) >= Self.lockSeconds
+    }
+
+    /// Registers a click. Returns true if this click triggers the skip.
+    public mutating func tap(at now: Date) -> Bool {
+        taps = taps.filter { now.timeIntervalSince($0) < Self.rapidWindow } + [now]
+        guard isUnlocked(at: now) || taps.count >= Self.rapidTaps else { return false }
+        taps.removeAll()
+        return true
+    }
+}

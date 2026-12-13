@@ -135,20 +135,24 @@ public struct RuntimeState: Codable, Equatable, Sendable {
     public var grants: [UnlockGrant]
     /// When each unlock was granted, used for the daily unlock cap. Pruned to the last 2 days.
     public var unlockHistory: [Date]
+    /// When the emergency skip was used (kept 30 days, so you can see how often it happens).
+    public var emergencySkips: [Date]
 
-    public init(focusSession: FocusSession? = nil, grants: [UnlockGrant] = [], unlockHistory: [Date] = []) {
+    public init(focusSession: FocusSession? = nil, grants: [UnlockGrant] = [], unlockHistory: [Date] = [], emergencySkips: [Date] = []) {
         self.focusSession = focusSession
         self.grants = grants
         self.unlockHistory = unlockHistory
+        self.emergencySkips = emergencySkips
     }
 
-    private enum CodingKeys: String, CodingKey { case focusSession, grants, unlockHistory }
+    private enum CodingKeys: String, CodingKey { case focusSession, grants, unlockHistory, emergencySkips }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         focusSession = try c.decodeIfPresent(FocusSession.self, forKey: .focusSession)
         grants = try c.decodeIfPresent([UnlockGrant].self, forKey: .grants) ?? []
         unlockHistory = try c.decodeIfPresent([Date].self, forKey: .unlockHistory) ?? []
+        emergencySkips = try c.decodeIfPresent([Date].self, forKey: .emergencySkips) ?? []
     }
 
     /// Drops expired grants, finished focus sessions and old history. Returns true if anything changed.
@@ -158,6 +162,7 @@ public struct RuntimeState: Codable, Equatable, Sendable {
         grants.removeAll { $0.expiresAt <= now }
         if let session = focusSession, session.end <= now { focusSession = nil }
         unlockHistory.removeAll { now.timeIntervalSince($0) > 2 * 86_400 }
+        emergencySkips.removeAll { now.timeIntervalSince($0) > 30 * 86_400 }
         return before != self
     }
 

@@ -232,3 +232,31 @@ import Testing
         #expect(log.medianSeconds(generatorID: "other") == nil)
     }
 }
+
+@Suite struct EmergencySkipTests {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func fiveRapidClicksSkipEarly() {
+        var skip = EmergencySkip(openedAt: t0)
+        #expect(!skip.isUnlocked(at: t0.addingTimeInterval(5)))
+        for i in 0..<4 { let fired = skip.tap(at: t0.addingTimeInterval(5 + Double(i) * 0.3)); #expect(!fired) }
+        do { let fired = skip.tap(at: t0.addingTimeInterval(6.2)); #expect(fired) }
+    }
+
+    @Test func slowClicksDoNotCount() {
+        var skip = EmergencySkip(openedAt: t0)
+        for i in 0..<10 { let fired = skip.tap(at: t0.addingTimeInterval(Double(i) * 0.6)); #expect(!fired) } // 5 taps span > 2 s
+    }
+
+    @Test func oneClickWorksAfterLock() {
+        var skip = EmergencySkip(openedAt: t0)
+        do { let fired = skip.tap(at: t0.addingTimeInterval(59)); #expect(!fired) }
+        #expect(skip.isUnlocked(at: t0.addingTimeInterval(60)))
+        do { let fired = skip.tap(at: t0.addingTimeInterval(61)); #expect(fired) }
+    }
+
+    @Test func stateDecodesWithoutSkipsKey() throws {
+        let state = try JSONDecoder().decode(RuntimeState.self, from: Data("{}".utf8))
+        #expect(state.emergencySkips.isEmpty && state.grants.isEmpty)
+    }
+}
