@@ -138,8 +138,8 @@ public struct ChallengeEngine: Sendable {
 /// within `rapidWindow` seconds skip immediately. After `lockSeconds`, one click is enough.
 public struct EmergencySkip: Sendable {
     public static let lockSeconds: TimeInterval = 60
-    public static let rapidTaps = 5
-    public static let rapidWindow: TimeInterval = 2
+    public static let rapidTaps = 10
+    public static let rapidWindow: TimeInterval = 4
 
     public let openedAt: Date
     private var taps: [Date] = []

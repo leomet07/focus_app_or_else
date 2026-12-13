@@ -24,7 +24,7 @@ Requires macOS 14+ and Xcode (or the Swift toolchain). Open `Package.swift` in X
 - **Unlocking early.** Click *Solve to Unlock…* in the panel, or *Unlock Early…* in the menu.
   A correct answer unlocks the app for 15 minutes and reopens it.
   A wrong answer shows the answer, then a new problem after a 20 s wait.
-- **Emergency skip.** A faint link in the unlock window. Five quick clicks skip the problem right away.
+- **Emergency skip.** A faint link in the unlock window. Ten quick clicks (within 4 s) skip the problem right away.
   After 60 s, one click is enough. Each use is recorded.
 
 You can change all of this in **Settings**: apps, schedules, unlock length, problems required,

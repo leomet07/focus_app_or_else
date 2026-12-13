@@ -236,16 +236,17 @@ import Testing
 @Suite struct EmergencySkipTests {
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
 
-    @Test func fiveRapidClicksSkipEarly() {
+    @Test func tenRapidClicksSkipEarly() {
         var skip = EmergencySkip(openedAt: t0)
         #expect(!skip.isUnlocked(at: t0.addingTimeInterval(5)))
-        for i in 0..<4 { let fired = skip.tap(at: t0.addingTimeInterval(5 + Double(i) * 0.3)); #expect(!fired) }
-        do { let fired = skip.tap(at: t0.addingTimeInterval(6.2)); #expect(fired) }
+        // 9 clicks aren't enough; the 10th, still within 4 s of the first, is.
+        for i in 0..<9 { let fired = skip.tap(at: t0.addingTimeInterval(5 + Double(i) * 0.35)); #expect(!fired) }
+        do { let fired = skip.tap(at: t0.addingTimeInterval(5 + 9 * 0.35)); #expect(fired) }
     }
 
     @Test func slowClicksDoNotCount() {
         var skip = EmergencySkip(openedAt: t0)
-        for i in 0..<10 { let fired = skip.tap(at: t0.addingTimeInterval(Double(i) * 0.6)); #expect(!fired) } // 5 taps span > 2 s
+        for i in 0..<20 { let fired = skip.tap(at: t0.addingTimeInterval(Double(i) * 0.5)); #expect(!fired) } // 10 taps span > 4 s
     }
 
     @Test func oneClickWorksAfterLock() {
