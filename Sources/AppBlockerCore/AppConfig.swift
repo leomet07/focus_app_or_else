@@ -23,31 +23,37 @@ public struct BlockedApp: Codable, Equatable, Hashable, Identifiable, Sendable {
 /// Persisted user configuration. Decoding tolerates missing keys so older files keep loading
 /// as new fields are added in later milestones (schedules, unlock policy, ...).
 public struct AppConfig: Codable, Equatable, Sendable {
-    public static let currentSchemaVersion = 1
+    public static let currentSchemaVersion = 2
 
     public var schemaVersion: Int
-    /// Master switch. In milestone 2 blocking is "always on" while this is true;
-    /// milestone 3 replaces this with schedules + focus sessions.
+    /// Master switch. When off, nothing is blocked regardless of schedules or focus sessions.
     public var blockingEnabled: Bool
     public var blockedApps: [BlockedApp]
+    /// Recurring weekly block windows.
+    public var schedules: [BlockWindow]
+    public var unlock: UnlockPolicy
     /// Set after the first launch's one-time setup (e.g. registering the login item).
     public var hasCompletedFirstLaunch: Bool
 
     public init(
         blockingEnabled: Bool = true,
         blockedApps: [BlockedApp] = BlockedApp.defaults,
+        schedules: [BlockWindow] = [.workday()],
+        unlock: UnlockPolicy = UnlockPolicy(),
         hasCompletedFirstLaunch: Bool = false
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.blockingEnabled = blockingEnabled
         self.blockedApps = blockedApps
+        self.schedules = schedules
+        self.unlock = unlock
         self.hasCompletedFirstLaunch = hasCompletedFirstLaunch
     }
 
-    public static let `default` = AppConfig()
+    public static var `default`: AppConfig { AppConfig() }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, blockingEnabled, blockedApps, hasCompletedFirstLaunch
+        case schemaVersion, blockingEnabled, blockedApps, schedules, unlock, hasCompletedFirstLaunch
     }
 
     public init(from decoder: Decoder) throws {
@@ -56,6 +62,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
         schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? Self.currentSchemaVersion
         blockingEnabled = try c.decodeIfPresent(Bool.self, forKey: .blockingEnabled) ?? d.blockingEnabled
         blockedApps = try c.decodeIfPresent([BlockedApp].self, forKey: .blockedApps) ?? d.blockedApps
+        schedules = try c.decodeIfPresent([BlockWindow].self, forKey: .schedules) ?? d.schedules
+        unlock = try c.decodeIfPresent(UnlockPolicy.self, forKey: .unlock) ?? d.unlock
         hasCompletedFirstLaunch = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedFirstLaunch) ?? false
     }
 
@@ -75,5 +83,65 @@ public struct AppConfig: Codable, Equatable, Sendable {
 
     public mutating func removeApp(bundleID: String) {
         blockedApps.removeAll { $0.bundleID == bundleID }
+    }
+}
+
+/// How early unlocking works.
+public struct UnlockPolicy: Codable, Equatable, Sendable {
+    public enum Scope: String, Codable, CaseIterable, Sendable {
+        /// Unlock only the app(s) you tried to open.
+        case blockedApp
+        /// Unlock every currently blocked app.
+        case allApps
+    }
+
+    public var unlockMinutes: Int
+    /// Problems to solve in a row (a wrong answer doesn't reset progress, it just costs a cooldown).
+    public var problemsRequired: Int
+    public var cooldownAfterWrongSeconds: Int
+    public var subjectID: String
+    public var difficulty: Difficulty
+    public var scope: Scope
+    /// nil = unlimited.
+    public var maxUnlocksPerDay: Int?
+    /// Generators the user switched off (e.g. ones that turned out too slow or too easy).
+    public var disabledGeneratorIDs: Set<String>
+
+    public init(
+        unlockMinutes: Int = 15,
+        problemsRequired: Int = 1,
+        cooldownAfterWrongSeconds: Int = 20,
+        subjectID: String = "precalc",
+        difficulty: Difficulty = .standard,
+        scope: Scope = .blockedApp,
+        maxUnlocksPerDay: Int? = nil,
+        disabledGeneratorIDs: Set<String> = []
+    ) {
+        self.unlockMinutes = unlockMinutes
+        self.problemsRequired = problemsRequired
+        self.cooldownAfterWrongSeconds = cooldownAfterWrongSeconds
+        self.subjectID = subjectID
+        self.difficulty = difficulty
+        self.scope = scope
+        self.maxUnlocksPerDay = maxUnlocksPerDay
+        self.disabledGeneratorIDs = disabledGeneratorIDs
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case unlockMinutes, problemsRequired, cooldownAfterWrongSeconds, subjectID, difficulty, scope,
+             maxUnlocksPerDay, disabledGeneratorIDs
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = UnlockPolicy()
+        unlockMinutes = try c.decodeIfPresent(Int.self, forKey: .unlockMinutes) ?? d.unlockMinutes
+        problemsRequired = try c.decodeIfPresent(Int.self, forKey: .problemsRequired) ?? d.problemsRequired
+        cooldownAfterWrongSeconds = try c.decodeIfPresent(Int.self, forKey: .cooldownAfterWrongSeconds) ?? d.cooldownAfterWrongSeconds
+        subjectID = try c.decodeIfPresent(String.self, forKey: .subjectID) ?? d.subjectID
+        difficulty = (try? c.decodeIfPresent(Difficulty.self, forKey: .difficulty)) ?? d.difficulty
+        scope = (try? c.decodeIfPresent(Scope.self, forKey: .scope)) ?? d.scope
+        maxUnlocksPerDay = try c.decodeIfPresent(Int.self, forKey: .maxUnlocksPerDay)
+        disabledGeneratorIDs = try c.decodeIfPresent(Set<String>.self, forKey: .disabledGeneratorIDs) ?? []
     }
 }

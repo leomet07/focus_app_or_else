@@ -35,30 +35,6 @@ import Testing
     }
 }
 
-@Suite struct StaticBlockPolicyTests {
-    @Test func blocksEnabledAppsOnlyWhenMasterSwitchOn() {
-        var config = AppConfig.default
-        config.blockedApps[2].enabled = false // Signal off
-
-        let on = StaticBlockPolicy(config: config)
-        #expect(on.isBlocked(bundleID: "com.apple.MobileSMS"))
-        #expect(on.isBlocked(bundleID: "com.hnc.Discord"))
-        #expect(!on.isBlocked(bundleID: "org.whispersystems.signal-desktop"))
-        #expect(!on.isBlocked(bundleID: "com.apple.Safari"))
-        #expect(on.blockDescription(bundleID: "com.hnc.Discord") != nil)
-
-        config.blockingEnabled = false
-        let off = StaticBlockPolicy(config: config)
-        #expect(!off.isBlocked(bundleID: "com.apple.MobileSMS"))
-        #expect(off.blockDescription(bundleID: "com.apple.MobileSMS") == nil)
-    }
-
-    @Test func doesNotMatchHelperBundlePrefixes() {
-        let policy = StaticBlockPolicy(config: .default)
-        #expect(!policy.isBlocked(bundleID: "com.hnc.Discord.helper"))
-    }
-}
-
 @Suite struct JSONStoreTests {
     private func tempURL() -> URL {
         FileManager.default.temporaryDirectory
