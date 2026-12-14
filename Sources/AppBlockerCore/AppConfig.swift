@@ -34,13 +34,16 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var unlock: UnlockPolicy
     /// Set after the first launch's one-time setup (e.g. registering the login item).
     public var hasCompletedFirstLaunch: Bool
+    /// Relaunch the app (via a launchd agent) if it's force-quit or crashes.
+    public var keepAlive: Bool
 
     public init(
         blockingEnabled: Bool = true,
         blockedApps: [BlockedApp] = BlockedApp.defaults,
         schedules: [BlockWindow] = [.workday()],
         unlock: UnlockPolicy = UnlockPolicy(),
-        hasCompletedFirstLaunch: Bool = false
+        hasCompletedFirstLaunch: Bool = false,
+        keepAlive: Bool = false
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.blockingEnabled = blockingEnabled
@@ -48,12 +51,13 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.schedules = schedules
         self.unlock = unlock
         self.hasCompletedFirstLaunch = hasCompletedFirstLaunch
+        self.keepAlive = keepAlive
     }
 
     public static var `default`: AppConfig { AppConfig() }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, blockingEnabled, blockedApps, schedules, unlock, hasCompletedFirstLaunch
+        case schemaVersion, blockingEnabled, blockedApps, schedules, unlock, hasCompletedFirstLaunch, keepAlive
     }
 
     public init(from decoder: Decoder) throws {
@@ -65,6 +69,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         schedules = try c.decodeIfPresent([BlockWindow].self, forKey: .schedules) ?? d.schedules
         unlock = try c.decodeIfPresent(UnlockPolicy.self, forKey: .unlock) ?? d.unlock
         hasCompletedFirstLaunch = try c.decodeIfPresent(Bool.self, forKey: .hasCompletedFirstLaunch) ?? false
+        keepAlive = try c.decodeIfPresent(Bool.self, forKey: .keepAlive) ?? d.keepAlive
     }
 
     // MARK: - Mutations

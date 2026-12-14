@@ -10,6 +10,9 @@ final class ChallengeWindowController: NSObject, NSWindowDelegate {
         /// `relaunch`: open the apps again after unlocking (when the unlock came from the gate panel).
         case unlock(appIDs: Set<String>, relaunch: Bool)
         case endFocusSession
+        /// Apply settings changes that weaken blocking.
+        case applySettings
+        case quit
         case practice
     }
 
@@ -114,6 +117,8 @@ final class ChallengeSession {
             let names = ids.map(model.name(of:)).sorted()
             return "Unlock \(ListFormatter.localizedString(byJoining: names)) for \(model.config.unlock.unlockMinutes) min"
         case .endFocusSession: return "End Focus Session Early"
+        case .applySettings: return "Apply Settings Changes"
+        case .quit: return "Quit App Blocker"
         case .practice: return "Practice Problem"
         }
     }

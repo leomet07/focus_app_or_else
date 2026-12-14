@@ -9,6 +9,9 @@ final class AppCoordinator {
     let model: AppModel
     let loginItem = LoginItem()
 
+    /// Set after the quit challenge is solved, so `applicationShouldTerminate` lets the quit through.
+    @ObservationIgnored private(set) var quitAuthorized = false
+
     @ObservationIgnored private let gate = GateWindowController()
     @ObservationIgnored private let enforcer: Enforcer
     @ObservationIgnored private let challenge: ChallengeWindowController
@@ -24,9 +27,18 @@ final class AppCoordinator {
     }
 
     func start() {
-        model.onChange = { [weak self] in self?.enforcer.sweep() }
+        var keepAlive = model.config.keepAlive
+        model.onChange = { [weak self] in
+            guard let self else { return }
+            enforcer.sweep()
+            if model.config.keepAlive != keepAlive {
+                keepAlive = model.config.keepAlive
+                if !Runtime.isDevRun { KeepAlive.sync(enabled: keepAlive) }
+            }
+        }
         Notifier.setUp()
         enforcer.start()
+        if !Runtime.isDevRun { KeepAlive.sync(enabled: keepAlive) }
     }
 
     func stop() {
@@ -63,6 +75,26 @@ final class AppCoordinator {
         challenge.present(.practice)
     }
 
+    /// Edits settings from the menu. A change that weakens blocking during a block asks for a solve right away.
+    func edit(_ change: (inout AppConfig) -> Void) {
+        change(&model.draft)
+        if model.hasPendingChanges { requestApplyChanges() }
+    }
+
+    func requestApplyChanges() {
+        guard model.hasPendingChanges else { return }
+        challenge.present(.applySettings)
+    }
+
+    /// Quitting during a block needs a solve.
+    func requestQuit() {
+        if model.snapshot.inBlockPeriod {
+            challenge.present(.quit)
+        } else {
+            NSApp.terminate(nil)
+        }
+    }
+
     private func challengeFinished(_ purpose: ChallengeWindowController.Purpose) {
         switch purpose {
         case let .unlock(appIDs, relaunch):
@@ -73,6 +105,12 @@ final class AppCoordinator {
             if relaunch { appIDs.forEach(Self.launch) }
         case .endFocusSession:
             model.endFocusSession()
+        case .applySettings:
+            model.applyPendingChanges()
+        case .quit:
+            log.notice("Quitting after a solve")
+            quitAuthorized = true
+            NSApp.terminate(nil)
         case .practice:
             break
         }

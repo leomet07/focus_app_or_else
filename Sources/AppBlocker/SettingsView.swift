@@ -4,7 +4,17 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
+        VStack(spacing: 0) {
+            if model.hasPendingChanges { PendingChangesBanner() }
+            tabs
+        }
+        .frame(width: 560, height: model.hasPendingChanges ? 600 : 520)
+    }
+
+    private var tabs: some View {
         TabView {
             GeneralSettingsView()
                 .tabItem { Label("General", systemImage: "gearshape") }
@@ -15,7 +25,34 @@ struct SettingsView: View {
             UnlockingSettingsView()
                 .tabItem { Label("Unlocking", systemImage: "function") }
         }
-        .frame(width: 560, height: 520)
+    }
+}
+
+/// Shown while changes that weaken blocking are waiting for a solve.
+private struct PendingChangesBanner: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppCoordinator.self) private var coordinator
+
+    var body: some View {
+        let reasons = model.pendingWeakenings
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "lock.fill").foregroundStyle(.orange).font(.title3)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Not applied yet").font(.headline)
+                Text(reasons.isEmpty
+                     ? "These changes apply when the current block ends."
+                     : "This \(ListFormatter.localizedString(byJoining: reasons)). During a block that needs a solve, or it applies when the block ends.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 6) {
+                Button("Solve to Apply…") { coordinator.requestApplyChanges() }
+                Button("Discard") { model.discardPendingChanges() }
+            }
+        }
+        .padding(12)
+        .background(.orange.opacity(0.12))
     }
 }
 
@@ -30,7 +67,7 @@ private struct GeneralSettingsView: View {
 
         Form {
             Section {
-                Toggle("Blocking enabled", isOn: $model.config.blockingEnabled)
+                Toggle("Blocking enabled", isOn: $model.draft.blockingEnabled)
             } footer: {
                 Text("When on, apps are blocked during your schedules and focus sessions.")
                     .foregroundStyle(.secondary)
@@ -52,6 +89,13 @@ private struct GeneralSettingsView: View {
                 if let error = loginItem.lastError {
                     Text(error).foregroundStyle(.red).font(.callout)
                 }
+            }
+
+            Section {
+                Toggle("Relaunch if force-quit", isOn: $model.draft.keepAlive)
+            } footer: {
+                Text("Uses a launchd agent, which also opens App Blocker at login. Quitting from the menu during a block needs a solve either way.")
+                    .foregroundStyle(.secondary)
             }
 
             if let warning = model.storageWarning {
@@ -76,7 +120,7 @@ private struct AppsSettingsView: View {
 
         VStack(alignment: .leading, spacing: 8) {
             List(selection: $selection) {
-                ForEach($model.config.blockedApps) { $app in
+                ForEach($model.draft.blockedApps) { $app in
                     AppRow(app: $app).tag(app.bundleID)
                 }
             }
@@ -86,7 +130,7 @@ private struct AppsSettingsView: View {
                 Button { addApp() } label: { Image(systemName: "plus").frame(width: 22, height: 18) }
                     .help("Add an app to block")
                 Button {
-                    if let selection { model.config.removeApp(bundleID: selection) }
+                    if let selection { model.draft.removeApp(bundleID: selection) }
                     selection = nil
                 } label: { Image(systemName: "minus").frame(width: 22, height: 18) }
                     .disabled(selection == nil)
@@ -94,7 +138,7 @@ private struct AppsSettingsView: View {
                 Spacer()
                 Button("Restore Defaults") {
                     for app in BlockedApp.defaults {
-                        model.config.addApp(bundleID: app.bundleID, name: app.name)
+                        model.draft.addApp(bundleID: app.bundleID, name: app.name)
                     }
                 }
             }
@@ -117,7 +161,7 @@ private struct AppsSettingsView: View {
             guard bundleID != Bundle.main.bundleIdentifier else { continue } // don't block ourselves
             let name = FileManager.default.displayName(atPath: url.path)
                 .replacingOccurrences(of: ".app", with: "")
-            model.config.addApp(bundleID: bundleID, name: name)
+            model.draft.addApp(bundleID: bundleID, name: name)
         }
     }
 }
@@ -159,12 +203,12 @@ private struct SchedulesSettingsView: View {
         VStack(alignment: .leading, spacing: 10) {
             ScrollView {
                 VStack(spacing: 10) {
-                    ForEach($model.config.schedules) { $window in
-                        ScheduleRow(window: $window, apps: model.config.blockedApps) {
-                            model.config.schedules.removeAll { $0.id == window.id }
+                    ForEach($model.draft.schedules) { $window in
+                        ScheduleRow(window: $window, apps: model.draft.blockedApps) {
+                            model.draft.schedules.removeAll { $0.id == window.id }
                         }
                     }
-                    if model.config.schedules.isEmpty {
+                    if model.draft.schedules.isEmpty {
                         Text("No schedules. Apps are only blocked during focus sessions.")
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, minHeight: 80)
@@ -175,8 +219,8 @@ private struct SchedulesSettingsView: View {
 
             HStack {
                 Button("Add Schedule") {
-                    model.config.schedules.append(BlockWindow(
-                        name: "Schedule \(model.config.schedules.count + 1)",
+                    model.draft.schedules.append(BlockWindow(
+                        name: "Schedule \(model.draft.schedules.count + 1)",
                         weekdays: BlockWindow.weekdaysMonFri, start: TimeOfDay(9), end: TimeOfDay(17)
                     ))
                 }
@@ -300,7 +344,7 @@ private struct UnlockingSettingsView: View {
 
     var body: some View {
         @Bindable var model = model
-        let unlock = $model.config.unlock
+        let unlock = $model.draft.unlock
 
         Form {
             Section("Unlocking early") {

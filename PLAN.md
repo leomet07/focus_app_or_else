@@ -278,7 +278,12 @@ or an extraneous root.
 4. ✅ **Problem API + grader** (½ day): protocols, registry, seeded RNG, AnswerSpec grading + tests.
 5. ✅ **Precalc pack** (1 day): about 8 generators to start, property tests, SwiftMath rendering.
 6. ✅ **Unlock flow** (½ day): challenge sheet, grants, expiry warnings, cooldowns, N-in-a-row.
-7. **Hardening** (½ day): settings need a solve to weaken, quit needs a solve, KeepAlive agent, clock-skew check.
+7. ✅ **Hardening** (½ day): settings need a solve to weaken, quit needs a solve, KeepAlive agent, clock-skew check.
+   - Settings edit a draft. `ConfigChange.weakenings` compares the draft with the live config, checking block coverage minute by minute over the week. A weakening change made during a block is held until solved, discarded, or the block ends.
+   - Every quit path is gated (menu, ⌘Q, AppleScript). Logout and shutdown are allowed through.
+   - Keep-alive is a `~/Library/LaunchAgents` plist with `KeepAlive.SuccessfulExit = false`. The copy launchd starts wins over any other copy.
+   - The clock check compares the wall clock with `CLOCK_MONOTONIC`, which counts through sleep, so it catches jumps in both directions. On a jump it cancels grants and turns the remaining block time into a focus session. It runs in-process only.
+   - Not done: unlock escalation (+1 problem after the 3rd unlock of the day).
 8. **Stats + calibration** (½ day): solve-time logging, per-generator medians, auto-exclude outliers.
 9. **Extensibility** (later): JSON template packs, then a remote/LLM subject.
 

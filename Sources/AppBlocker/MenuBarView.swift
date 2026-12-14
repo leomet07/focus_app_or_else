@@ -8,7 +8,6 @@ struct MenuBarView: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        @Bindable var model = model
         let snapshot = model.snapshot
 
         Section {
@@ -46,10 +45,26 @@ struct MenuBarView: View {
 
         Divider()
 
-        Toggle("Blocking Enabled", isOn: $model.config.blockingEnabled)
+        if model.hasPendingChanges {
+            Button("Apply Settings Changes…") { coordinator.requestApplyChanges() }
+            Button("Discard Settings Changes") { model.discardPendingChanges() }
+        }
+        Toggle("Blocking Enabled", isOn: Binding(
+            get: { model.config.blockingEnabled },
+            set: { on in coordinator.edit { $0.blockingEnabled = on } }
+        ))
         Menu("Blocked Apps") {
-            ForEach($model.config.blockedApps) { $app in
-                Toggle(app.name, isOn: $app.enabled)
+            ForEach(model.config.blockedApps) { app in
+                Toggle(app.name, isOn: Binding(
+                    get: { app.enabled },
+                    set: { on in
+                        coordinator.edit { config in
+                            if let i = config.blockedApps.firstIndex(where: { $0.bundleID == app.bundleID }) {
+                                config.blockedApps[i].enabled = on
+                            }
+                        }
+                    }
+                ))
             }
         }
 
@@ -62,8 +77,8 @@ struct MenuBarView: View {
         }
         .keyboardShortcut(",")
 
-        Button("Quit App Blocker") {
-            NSApp.terminate(nil)
+        Button(snapshot.inBlockPeriod ? "Quit App Blocker…" : "Quit App Blocker") {
+            coordinator.requestQuit()
         }
         .keyboardShortcut("q")
     }

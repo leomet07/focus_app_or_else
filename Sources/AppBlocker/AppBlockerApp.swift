@@ -35,6 +35,12 @@ private struct MenuBarIcon: View {
     }
 }
 
+enum Runtime {
+    /// Dev runs (scripts/run.sh) skip first-launch setup, keep-alive and the single-copy check, so they don't
+    /// register the build/ copy with the system or fight with the installed copy.
+    static let isDevRun = ProcessInfo.processInfo.environment["APPBLOCKER_DEV"] != nil
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let coordinator = AppCoordinator()
@@ -43,13 +49,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Belt and braces: Info.plist sets LSUIElement, but `swift run` has no Info.plist.
         NSApp.setActivationPolicy(.accessory)
 
-        // Dev runs (scripts/run.sh) skip first-launch setup so they don't register the build/ copy as a
-        // login item or use up the setup the installed copy should do.
-        let isDevRun = ProcessInfo.processInfo.environment["APPBLOCKER_DEV"] != nil
+        let isDevRun = Runtime.isDevRun
+        if !isDevRun && !KeepAlive.resolveDuplicates() {
+            exit(0) // another copy is running (exit 0 so launchd doesn't relaunch this one)
+        }
+
         let model = coordinator.model
         if !isDevRun && !model.config.hasCompletedFirstLaunch {
             coordinator.loginItem.setEnabled(true)
-            model.config.hasCompletedFirstLaunch = true
+            model.markFirstLaunchDone()
         }
 
         coordinator.start()
@@ -62,6 +70,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             default: break
             }
         }
+    }
+
+    /// Every quit (menu, ⌘Q in Settings, AppleScript) needs a solve during a block, except logout and shutdown.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if coordinator.quitAuthorized || !coordinator.model.snapshot.inBlockPeriod || Self.isLogoutOrShutdown {
+            return .terminateNow
+        }
+        coordinator.requestQuit()
+        return .terminateCancel
+    }
+
+    /// The system's quit event for logout/restart/shutdown carries a reason; a plain Quit doesn't.
+    private static var isLogoutOrShutdown: Bool {
+        NSAppleEventManager.shared().currentAppleEvent?.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
     }
 
     func applicationWillTerminate(_ notification: Notification) {

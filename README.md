@@ -27,6 +27,12 @@ Requires macOS 14+ and Xcode (or the Swift toolchain). Open `Package.swift` in X
   *Relock All Apps* in the menu ends any unlocks early.
 - **Emergency skip.** A faint link in the unlock window. Twenty quick clicks (within 8 s) skip the problem right away.
   After 60 s, one click is enough. Each use is recorded.
+- **No easy way out during a block.**
+  - Changes that weaken blocking wait for a solve, or apply when the block ends. Examples: turning blocking off, removing an app, shortening a schedule, longer unlocks, easier problems.
+    Stricter changes apply right away.
+  - Quitting needs a solve too.
+  - *Relaunch if force-quit* (Settings → General) adds a launchd agent that restarts the app if it's killed.
+  - Changing the clock by more than 5 min cancels unlocks. Blocking continues for as long as the block had left.
 
 You can change all of this in **Settings**: apps, schedules, unlock length, problems required,
 cooldown, daily unlock limit, difficulty, and which problem types are used.
@@ -95,6 +101,7 @@ Settings and state are stored in `~/Library/Application Support/AppBlocker/`:
 ## Limits
 
 This adds friction. It isn't tamper-proof.
-- **You can still get around it.** Turning blocking off, editing schedules and quitting the app don't require a solve yet (that's milestone 7 in `PLAN.md`).
+- **An admin can still get around it.** For example, by editing `Config.json` while the app isn't running, or removing the launchd agent.
+- **Clock changes are only caught while the app is running.**
 - **Web versions and your phone aren't blocked.**
 - **Messages can still show notifications while it's quit.**
