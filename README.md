@@ -20,6 +20,9 @@ Requires macOS 14+ and Xcode (or the Swift toolchain). Open `Package.swift` in X
 - **Focus sessions.** In the menu bar, *Start Focus Session* blocks for 30 min to 4 h.
   Ending one early requires solving a problem.
 - **Blocking.** A blocked app gets quit as soon as it opens (force-quit if it doesn't quit in 1.5 s).
+  Apps are matched by bundle ID *or* by the name of the `.app` the process runs from, so copies outside
+  /Applications count too (e.g. Discord's real client in `~/Library/Application Support/discord/*/Discord.app`).
+  Name matching uses the app's name in Settings and ignores app extensions and XPC services.
   A small panel says why and until when.
 - **Unlocking early.** Click *Solve to Unlock…* in the panel, or *Unlock Early…* in the menu.
   A correct answer unlocks the app for 15 minutes and reopens it.
