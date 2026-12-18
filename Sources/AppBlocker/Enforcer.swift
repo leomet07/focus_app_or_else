@@ -6,12 +6,14 @@ import Darwin
 ///
 /// Layers:
 /// 1. `didLaunch` / `didActivate` workspace notifications, so blocking is immediate.
-/// 2. A sweep every 2 s, for missed notifications and apps that were already running when blocking started.
-///    The sweep looks at every BSD process, not just the apps NSWorkspace knows about, so a client spawned
-///    directly by a launcher (Discord's updater/Phoenix setup does this) is still caught.
-/// 3. A process is matched by bundle ID or by the name of any `.app` bundle in its executable path
+/// 2. A sweep every 2 s of NSWorkspace's apps, for missed notifications and apps that were already running
+///    when blocking started. Any app with a window registers with NSWorkspace, even one a launcher started
+///    directly (Discord's Phoenix client), so visible apps are caught within 2 s at most.
+/// 3. Every 10 s (and whenever the config changes), a full scan of every BSD process, for windowless
+///    processes that never register with NSWorkspace. It's done less often because it costs ~1 ms per scan.
+/// 4. A process is matched by bundle ID or by the name of any `.app` bundle in its executable path
 ///    (see `AppMatcher`), so `…/Application Support/discord/phoenix-*/Discord.app` counts as Discord.
-/// 4. `terminate()` first (a normal Quit), then `forceTerminate()` / SIGKILL if it's still alive after 1.5 s.
+/// 5. `terminate()` first (a normal Quit), then `forceTerminate()` / SIGKILL if it's still alive after 1.5 s.
 @MainActor
 final class Enforcer {
     private let model: AppModel
@@ -23,6 +25,9 @@ final class Enforcer {
     private var terminating: Set<pid_t> = []
 
     static let sweepInterval: TimeInterval = 2
+    /// Every Nth timer sweep also scans all processes (5 × 2 s = 10 s).
+    static let fullScanEvery = 5
+    private var sweepCount = 0
     static let forceKillDelay: Duration = .milliseconds(1500)
 
     init(model: AppModel, gate: GateWindowController) {
@@ -51,7 +56,7 @@ final class Enforcer {
         })
 
         let timer = Timer(timeInterval: Self.sweepInterval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.sweep() }
+            MainActor.assumeIsolated { self?.timerSweep() }
         }
         timer.tolerance = 0.5
         RunLoop.main.add(timer, forMode: .common)
@@ -68,8 +73,14 @@ final class Enforcer {
         sweepTimer = nil
     }
 
-    /// Checks every running process. Safe to call any time, e.g. right after the config changes.
-    func sweep() {
+    private func timerSweep() {
+        sweepCount += 1
+        sweep(allProcesses: sweepCount % Self.fullScanEvery == 0)
+    }
+
+    /// Checks running apps (and, if `allProcesses`, every process).
+    /// Safe to call any time, e.g. right after the config changes.
+    func sweep(allProcesses: Bool = true) {
         let now = Date()
         model.refresh(now: now) // expire grants/sessions, update the menu bar
         let policy = model.policy(at: now)
@@ -81,8 +92,11 @@ final class Enforcer {
             enforce(Target(app), matcher: matcher, policy: policy, now: now)
         }
         // Processes NSWorkspace doesn't report (not launched through LaunchServices).
+        guard allProcesses else { return }
+        var pathBuffer = [CChar](repeating: 0, count: Self.pathBufferSize)
         for pid in Self.allPIDs() where !seen.contains(pid) {
-            guard let path = Self.executablePath(of: pid) else { continue }
+            // Only processes inside an .app bundle can match; skip building a String for the rest.
+            guard let path = Self.executablePath(of: pid, buffer: &pathBuffer, requireAppBundle: true) else { continue }
             enforce(Target(pid: pid, path: path), matcher: matcher, policy: policy, now: now)
         }
     }
@@ -190,10 +204,38 @@ final class Enforcer {
         return Array(pids.prefix(Int(filled)))
     }
 
+    private static let pathBufferSize = Int(MAXPATHLEN) * 4 // PROC_PIDPATHINFO_MAXSIZE
+    private static let appMarker = Array(".app/".utf8)
+
     private static func executablePath(of pid: pid_t) -> String? {
-        var buf = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4) // PROC_PIDPATHINFO_MAXSIZE
-        let len = proc_pidpath(pid, &buf, UInt32(buf.count))
+        var buf = [CChar](repeating: 0, count: pathBufferSize)
+        return executablePath(of: pid, buffer: &buf, requireAppBundle: false)
+    }
+
+    /// Reads the path into a caller-supplied buffer. With `requireAppBundle`, returns nil without
+    /// allocating unless the path contains ".app/" (case-insensitive matching happens in `AppMatcher`,
+    /// so the prefilter is case-insensitive too).
+    private static func executablePath(of pid: pid_t, buffer: inout [CChar], requireAppBundle: Bool) -> String? {
+        let len = Int(proc_pidpath(pid, &buffer, UInt32(buffer.count)))
         guard len > 0 else { return nil }
-        return String(cString: buf)
+        if requireAppBundle {
+            let found = buffer.withUnsafeBufferPointer { b -> Bool in
+                let bytes = UnsafeRawBufferPointer(b).prefix(len)
+                guard bytes.count >= appMarker.count else { return false }
+                outer: for i in 0...(bytes.count - appMarker.count) {
+                    for (j, m) in appMarker.enumerated() {
+                        var c = bytes[bytes.startIndex + i + j]
+                        if c >= 65 && c <= 90 { c += 32 } // ASCII lowercase
+                        if c != m { continue outer }
+                    }
+                    return true
+                }
+                return false
+            }
+            guard found else { return nil }
+        }
+        return buffer.withUnsafeBufferPointer { b in
+            String(decoding: UnsafeRawBufferPointer(b).prefix(len), as: UTF8.self)
+        }
     }
 }
